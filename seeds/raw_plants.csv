@@ -1,0 +1,4 @@
+plant_id,plant_name,technology,capacity_mw
+1,Solar North,Solar,50
+2,Wind Coast,WIND,80
+3,Gas City,gas,120
