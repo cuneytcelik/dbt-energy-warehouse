@@ -1,0 +1,62 @@
+version: 2
+
+models:
+  - name: stg_generation
+    description: Cleaned hourly generation, one row per plant and hour.
+    columns:
+      - name: mwh
+        data_tests: [not_null]
+
+  - name: dim_plant
+    description: One row per power plant.
+    columns:
+      - name: plant_id
+        data_tests: [not_null, unique]
+      - name: technology
+        data_tests:
+          - accepted_values:
+              arguments: {values: [solar, wind, gas]}
+
+  - name: fct_generation
+    description: Hourly generation with the market price and revenue.
+    columns:
+      - name: plant_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_plant'), field: plant_id}
+      - name: price_eur_mwh
+        description: Market price of the hour. A null means that the price feed has a gap.
+        data_tests: [not_null]
+
+  - name: mart_daily_technology
+    description: Daily generation, revenue and capture price per technology.
+    columns:
+      - name: capture_price_eur_mwh
+        description: Average price earned per MWh, weighted by generation.
+
+unit_tests:
+  - name: newest_correction_wins
+    model: stg_generation
+    given:
+      - input: ref('raw_generation')
+        rows:
+          - {plant_id: 1, ts: 2026-01-01 00:00:00, mwh: 10, loaded_at: 2026-01-01 01:00:00}
+          - {plant_id: 1, ts: 2026-01-01 00:00:00, mwh: 8, loaded_at: 2026-01-01 06:00:00}
+    expect:
+      rows:
+        - {plant_id: 1, ts: 2026-01-01 00:00:00, mwh: 8}
+
+  - name: capture_price_is_weighted_by_generation
+    model: mart_daily_technology
+    given:
+      - input: ref('fct_generation')
+        rows:
+          - {plant_id: 1, day: 2026-01-01, mwh: 30, revenue_eur: 300}
+          - {plant_id: 1, day: 2026-01-01, mwh: 10, revenue_eur: 500}
+      - input: ref('dim_plant')
+        rows:
+          - {plant_id: 1, technology: solar, capacity_mw: 40}
+    expect:
+      rows:
+        - {technology: solar, mwh: 40, capture_price_eur_mwh: 20, capacity_factor: 0.5}
