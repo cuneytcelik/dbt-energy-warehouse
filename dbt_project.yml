@@ -1,0 +1,7 @@
+name: energy_warehouse
+version: "1.0"
+profile: energy_warehouse
+model-paths: [models]
+seed-paths: [seeds]
+seeds:
+  +column_types: {ts: timestamp, loaded_at: timestamp}
